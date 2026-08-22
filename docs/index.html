@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Which Pages Should You Review First? — A Content Refresh Priority Model</title>
+<meta name="description" content="A client-grouped, leakage-audited Random Forest for ranking content pages by decline risk, built on the FlyRank ML Internship dataset.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper: #F2F1E9;
+    --paper-card: #FBFAF5;
+    --ink: #20261F;
+    --ink-soft: #4F594C;
+    --rule: #D8D6C6;
+    --fresh: #2F6E4E;
+    --fresh-bg: #E4EEE3;
+    --decay: #A85A2A;
+    --decay-bg: #F3E4D6;
+    --flag: #3B5B8C;
+    --flag-bg: #E4E9F2;
+    --max-w: 780px;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'IBM Plex Sans', sans-serif;
+    line-height:1.6;
+    font-size:17px;
+  }
+  a{color:var(--flag);}
+  h1,h2,h3{
+    font-family:'Source Serif 4', serif;
+    font-weight:700;
+    line-height:1.15;
+    color:var(--ink);
+  }
+  .wrap{max-width:var(--max-w); margin:0 auto; padding:0 24px;}
+  .wrap-wide{max-width:920px; margin:0 auto; padding:0 24px;}
+
+  /* ---------- Hero ---------- */
+  .hero{
+    padding:72px 0 56px;
+    border-bottom:1px solid var(--rule);
+  }
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:13px;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    margin-bottom:18px;
+  }
+  .hero h1{
+    font-size:clamp(32px, 5vw, 46px);
+    margin:0 0 20px;
+  }
+  .hero .abstract{
+    font-size:18px;
+    color:var(--ink-soft);
+    max-width:640px;
+  }
+  .hero .abstract b{color:var(--ink); font-weight:600;}
+
+  /* ---------- Ticket stack (signature element) ---------- */
+  .tickets{
+    display:flex;
+    gap:14px;
+    margin:40px 0 8px;
+    flex-wrap:wrap;
+  }
+  .ticket{
+    background:var(--paper-card);
+    border:1px solid var(--rule);
+    border-left:4px solid var(--decay);
+    border-radius:3px;
+    padding:14px 16px;
+    width:210px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12.5px;
+    box-shadow:2px 3px 0 rgba(32,38,31,0.06);
+  }
+  .ticket:nth-child(2){border-left-color:var(--flag); transform:rotate(0.6deg);}
+  .ticket:nth-child(3){border-left-color:var(--fresh); transform:rotate(-0.4deg);}
+  .ticket .rank{font-size:11px; color:var(--ink-soft); letter-spacing:0.05em;}
+  .ticket .score{font-family:'Source Serif 4', serif; font-size:22px; font-weight:700; margin:4px 0;}
+  .ticket .reason{
+    display:inline-block;
+    margin-top:6px;
+    padding:2px 7px;
+    border-radius:2px;
+    font-size:11px;
+    background:var(--decay-bg);
+    color:var(--decay);
+  }
+  .ticket:nth-child(2) .reason{background:var(--flag-bg); color:var(--flag);}
+  .ticket:nth-child(3) .reason{background:var(--fresh-bg); color:var(--fresh);}
+
+  /* ---------- Sections ---------- */
+  section{padding:52px 0; border-bottom:1px solid var(--rule);}
+  section:last-of-type{border-bottom:none;}
+  .section-label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    margin-bottom:10px;
+  }
+  h2{font-size:28px; margin:0 0 20px;}
+  h3{font-size:19px; margin:28px 0 10px;}
+  p{margin:0 0 16px;}
+  ul, ol{margin:0 0 16px; padding-left:22px;}
+  li{margin-bottom:6px;}
+  code{
+    font-family:'IBM Plex Mono', monospace;
+    background:var(--paper-card);
+    border:1px solid var(--rule);
+    padding:1px 5px;
+    border-radius:3px;
+    font-size:0.88em;
+  }
+
+  /* ---------- Callout boxes ---------- */
+  .callout{
+    background:var(--paper-card);
+    border:1px solid var(--rule);
+    border-radius:5px;
+    padding:18px 20px;
+    margin:22px 0;
+  }
+  .callout.reversed{border-left:4px solid var(--decay);}
+  .callout.reversed .tag{color:var(--decay);}
+  .callout .tag{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    font-weight:600;
+    margin-bottom:8px;
+    display:block;
+  }
+
+  /* ---------- Data table ---------- */
+  table{
+    width:100%;
+    border-collapse:collapse;
+    margin:20px 0;
+    font-size:15px;
+  }
+  th, td{
+    text-align:left;
+    padding:9px 12px;
+    border-bottom:1px solid var(--rule);
+  }
+  th{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:0.04em;
+    color:var(--ink-soft);
+    font-weight:500;
+  }
+  td.num{font-family:'IBM Plex Mono', monospace;}
+  tr.highlight td{background:var(--fresh-bg); font-weight:600;}
+
+  /* ---------- Figures ---------- */
+  figure{margin:28px 0;}
+  figure img{width:100%; border:1px solid var(--rule); border-radius:5px; background:#fff;}
+  figcaption{
+    font-size:14px;
+    color:var(--ink-soft);
+    margin-top:8px;
+    font-family:'IBM Plex Mono', monospace;
+  }
+
+  /* ---------- Reason code chips ---------- */
+  .chip{
+    display:inline-block;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    padding:2px 8px;
+    border-radius:3px;
+    background:var(--flag-bg);
+    color:var(--flag);
+    margin:2px 4px 2px 0;
+  }
+
+  /* ---------- No-go list ---------- */
+  .nogo{
+    background:var(--decay-bg);
+    border-radius:5px;
+    padding:18px 22px;
+    margin:20px 0;
+  }
+  .nogo li{color:#5a3111;}
+
+  /* ---------- Footer ---------- */
+  footer{
+    padding:40px 0 60px;
+    font-size:14px;
+    color:var(--ink-soft);
+  }
+  footer a{color:var(--ink-soft); text-decoration:underline;}
+
+  @media (max-width:600px){
+    .hero{padding:48px 0 36px;}
+    section{padding:36px 0;}
+    .tickets{gap:10px;}
+    .ticket{width:100%;}
+  }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="wrap">
+    <div class="eyebrow">FlyRank ML Internship — Capstone Research Paper — Refresh / Content Opportunity Scoring</div>
+    <h1>Which pages should you review first?</h1>
+    <p class="abstract">
+      We built a content-refresh priority model on 30,000 pages across 32 pseudonymized clients from the FlyRank ML Internship dataset.
+      A client-grouped holdout split and a feature-leakage audit found that six "innocent" columns were actually the prediction target's own formula in disguise — removing them dropped an inflated ~100% precision to an honest one.
+      The resulting Random Forest ranks pages by observed decline risk at <b>0.60 Precision@50</b> against a <b>0.24</b> leak-free hand baseline — a real <b>~2.5×</b> lift — and ships as a reason-coded review queue, not an auto-publish pipeline.
+      Everything below is decision-support: observed, measured, directional — never a causal or algorithmic claim.
+    </p>
+
+    <div class="tickets">
+      <div class="ticket">
+        <div class="rank">RANK 001</div>
+        <div class="score">0.91</div>
+        <div>content_age: high · reach: high</div>
+        <span class="reason">THIN_FOR_ITS_TRAFFIC</span>
+      </div>
+      <div class="ticket">
+        <div class="rank">RANK 002</div>
+        <div class="score">0.87</div>
+        <div>position: weak · reach: high</div>
+        <span class="reason">VISIBLE_BUT_UNDERRANKED</span>
+      </div>
+      <div class="ticket">
+        <div class="rank">RANK 003</div>
+        <div class="score">0.83</div>
+        <div>age: high · last update: stale</div>
+        <span class="reason">AGING_UNREFRESHED</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 1. INTRODUCTION -->
+<section>
+  <div class="wrap">
+    <div class="section-label">01 — Introduction</div>
+    <h2>The decision this supports</h2>
+    <p>
+      A content strategist has limited review hours each week and a portfolio of hundreds or thousands of pages.
+      Reading every page in age order doesn't scale. This project answers one narrow question:
+      <b>among a client's pages, which ones should a reviewer open first, and why?</b>
+    </p>
+    <p>
+      The output is a ranked review queue with a plain-language reason attached to every row — not an automated
+      content pipeline. Every recommendation still passes through a human editor before anything changes (see
+      Section 7, Human review and no-go list).
+    </p>
+  </div>
+</section>
+
+<!-- 2. DATA -->
+<section>
+  <div class="wrap">
+    <div class="section-label">02 — Data</div>
+    <h2>What went in, and what was left out on purpose</h2>
+    <p>
+      <b>Source:</b> the FlyRank ML Internship starter dataset — <code>content_refresh_anonymized.csv</code> —
+      30,000 rows, one row per pseudonymized content item, 32 pseudonymized clients, trailing-90-day metrics.
+      No client names, domains, URLs, or raw search queries appear anywhere in this data or this paper.
+    </p>
+    <p>
+      <b>Why the starter dataset, not the full warehouse:</b> the starter slice is what every prior weekly
+      assignment in this track was validated against, which keeps this capstone reproducible end-to-end from a
+      fresh clone with zero external credentials. The 79M-row warehouse release is the documented next step
+      (Section 6, Limitations), not silently skipped.
+    </p>
+    <h3>Excluded columns, and why</h3>
+    <ul>
+      <li><code>trend_direction</code>, <code>trend_pct</code> — these <i>define</i> the label. Using them as features would let the model see the answer.</li>
+      <li><code>impressions_last_30d</code>, <code>clicks_last_30d</code>, <code>sessions_last_30d</code>, <code>impressions_prev_30d</code>, <code>clicks_prev_30d</code>, <code>sessions_prev_30d</code> — see Section 4 below. These turned out to be the label's own numerator and denominator.</li>
+      <li><code>content_id</code>, <code>client_id</code> — pseudonymous identifiers, used only for grouping and the client-holdout split, never as features.</li>
+      <li><code>provider_used</code>, <code>model_used</code> — generation metadata, not a pre-decision performance signal; excluded from the feature set and out of scope for any provider comparison here.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 3. METHODOLOGY -->
+<section>
+  <div class="wrap">
+    <div class="section-label">03 — Methodology</div>
+    <h2>Label, split, model, baseline</h2>
+    <p>
+      <b>Label:</b> <code>is_declining_label = 1</code> when <code>trend_direction == "down"</code> — a fixed
+      ±20% threshold on 30-day-over-30-day impressions. This is a definitional proxy for "worth reviewing," not
+      a validated business outcome.
+    </p>
+    <p>
+      <b>Split:</b> client-grouped holdout (20% of clients held out entirely, zero client overlap between
+      train and test, <code>random_state=42</code>). A naive row-level split let 31 of 32 clients leak into
+      both sides; the grouped split used throughout this work has zero overlap.
+    </p>
+    <p>
+      <b>Model:</b> Random Forest (<code>n_estimators=300, max_depth=10, min_samples_leaf=5,
+      class_weight="balanced_subsample"</code>).
+    </p>
+    <p>
+      <b>Baseline:</b> a transparent hand rule using only staleness, age, and search position —
+      <code>0.40 × days_since_last_update + 0.30 × content_age_days + 0.30 × avg_position</code>
+      (each min-max normalized) — deliberately built without touching the 30-day comparison window.
+    </p>
+
+    <div class="callout">
+      <span class="tag">Leakage audit</span>
+      Six of the original 27 candidate features — the <code>*_last_30d</code> / <code>*_prev_30d</code> columns —
+      are the exact numerator and denominator of the label's own formula. A trivial rule using only two of them
+      reconstructed the label with <b>~100% agreement</b> on the rows where it applied, and a model trained on
+      just those six columns alone reached <b>0.99 ROC AUC</b> with no other signal at all. Both were excluded
+      from every result below. An earlier hand-baseline used the same leaking signal (<code>impression_change</code>),
+      which had been silently inflating a "model vs. baseline" comparison on both sides at once — the baseline
+      reported here was rebuilt clean specifically to fix that.
+    </div>
+  </div>
+</section>
+
+<!-- 4. RESULTS -->
+<section>
+  <div class="wrap-wide">
+    <div class="section-label">04 — Results</div>
+    <h2>Model vs. baseline, same held-out clients</h2>
+    <p>
+      Both the baseline and the model are scored on the same 7 held-out clients (6,163 rows), and neither uses
+      the six label-adjacent columns above.
+    </p>
+
+    <figure>
+      <img src="figures/capstone_model_vs_baseline.png" alt="Bar charts comparing Precision@50 and ROC AUC across base rate, leak-free baseline, and Random Forest">
+      <figcaption>Precision@50 and ROC AUC, base rate vs. leak-free hand baseline vs. Random Forest, same held-out clients.</figcaption>
+    </figure>
+
+    <table>
+      <thead><tr><th>Method</th><th>Precision@50</th><th>ROC AUC</th></tr></thead>
+      <tbody>
+        <tr><td>Base rate (random ranking)</td><td class="num">0.51</td><td class="num">0.50</td></tr>
+        <tr><td>Leak-free hand baseline</td><td class="num">0.24</td><td class="num">0.44</td></tr>
+        <tr class="highlight"><td>Random Forest (clean features)</td><td class="num">0.60</td><td class="num">0.63</td></tr>
+      </tbody>
+    </table>
+    <p>
+      <b>Headline:</b> Precision@50 rises from 0.24 to 0.60 — a <b>~2.5× lift</b> over the leak-free baseline.
+      Of the first 50 pages the model surfaces, 30 are observed as declining, versus roughly 12 for the hand
+      rule. ROC AUC of 0.63 is a real but modest lift over random (0.50): a usable triage signal, not a
+      high-confidence classifier.
+    </p>
+
+    <div class="callout reversed">
+      <span class="tag">Reversed result</span>
+      The leak-free baseline scores <i>below</i> random on AUC (0.44). Checking why: stale, old content is
+      actually <b>less</b> often labeled "down" (42%) than fresh, young content (52%) in this dataset — the
+      opposite of the intuition the hand rule encodes. A plausible read: young pages run on thinner traffic, so
+      ordinary week-to-week noise more easily crosses the label's fixed ±20% threshold, while older, higher-traffic
+      pages swing less in relative terms even when genuinely declining. This is descriptive, not causal — but it's
+      exactly why "stale + old = declining" doesn't hold up here, echoing the FlyRank paper's own reversed-myth findings.
+    </div>
+
+    <h3>What the model actually leans on</h3>
+    <figure>
+      <img src="figures/capstone_feature_importance.png" alt="Bar chart of top 10 Random Forest feature importances">
+      <figcaption>Top 10 feature importances, clean feature set. Because the label is a threshold on impressions, high importance for impressions-adjacent features is expected, not a causal claim.</figcaption>
+    </figure>
+    <p>
+      <code>days_with_impressions</code>, <code>content_age_days</code>, <code>avg_position</code>, and
+      <code>impressions_90d</code> carry the most weight. These are directional signals the model uses most,
+      not confirmed causes of decline.
+    </p>
+
+    <h3>Where it's wrong</h3>
+    <p>
+      1,263 false positives and 1,266 false negatives out of 6,163 test rows. A by-hand check of the top 20
+      ranked pages found 12 of 20 (60%) genuinely declining — consistent with the overall Precision@50 of 0.60.
+    </p>
+  </div>
+</section>
+
+<!-- 5. RANKED RECOMMENDATIONS -->
+<section>
+  <div class="wrap-wide">
+    <div class="section-label">05 — Ranked recommendations</div>
+    <h2>From a score to an action</h2>
+    <p>
+      A probability alone isn't an action. Every row in the queue carries one or more reason codes, computed
+      directly from feature values (not the model's internals), so a reviewer can see why a page surfaced.
+    </p>
+    <table>
+      <thead><tr><th>Reason code</th><th>Trigger</th><th>Suggested action</th></tr></thead>
+      <tbody>
+        <tr><td><span class="chip">AGING_UNREFRESHED</span></td><td>age &amp; staleness above median</td><td>Refresh: update facts, examples, dates</td></tr>
+        <tr><td><span class="chip">THIN_FOR_ITS_TRAFFIC</span></td><td>below-median words, above-median reach</td><td>Expand: add missing subtopics and depth</td></tr>
+        <tr><td><span class="chip">VISIBLE_BUT_UNDERRANKED</span></td><td>weak position, above-median reach</td><td>Optimize: tighten title/snippet/relevance</td></tr>
+        <tr><td><span class="chip">LOW_REACH</span></td><td>bottom-quartile impressions</td><td>Deprioritize for refresh spend</td></tr>
+        <tr><td><span class="chip">MODEL_FLAGGED_OTHER</span></td><td>flagged, no rule matched</td><td>Manual look before acting</td></tr>
+      </tbody>
+    </table>
+
+    <figure>
+      <img src="figures/capstone_reason_code_frequency.png" alt="Bar chart of reason code frequency across the top-50 weekly review queue">
+      <figcaption>Reason-code frequency across the top-50 weekly review batch, held-out test set.</figcaption>
+    </figure>
+
+    <p>
+      In the weekly top-50 batch, <code>THIN_FOR_ITS_TRAFFIC</code> (40) and <code>VISIBLE_BUT_UNDERRANKED</code> (29)
+      dominate — pages already earning visibility that could be doing more with it. This echoes the FlyRank
+      paper's own Finding #1: rising content tends to be longer and better positioned than declining content.
+    </p>
+
+    <h3>The decay/refresh insight</h3>
+    <p>
+      Crossing age tier with freshness tier on the held-out set reproduces a version of the paper's Finding #8:
+      average decline-risk score is lowest for old content that was <i>recently refreshed</i>, and highest for
+      old content that has gone <i>stale</i>. Old-and-refreshed pages read close to the young-and-fresh cohort —
+      observed independently here, on a much smaller slice, not copied from the paper.
+    </p>
+  </div>
+</section>
+
+<!-- 6. LIMITATIONS -->
+<section>
+  <div class="wrap">
+    <div class="section-label">06 — Limitations &amp; honest framing</div>
+    <h2>What this cannot claim</h2>
+    <ul>
+      <li><b>Cross-sectional, not causal.</b> Nothing here shows refreshing a page <i>will</i> fix it — only that pages sharing these traits were more often observed declining in this snapshot.</li>
+      <li><b>The label is a fixed threshold, not a business outcome.</b> A page can cross the ±20% line from ordinary noise, not real decay — see the reversed-result callout in Section 4.</li>
+      <li><b>Teaching-slice scale.</b> 30,000 rows, 32 clients, 7 held-out clients in the test fold. This validates the workflow; it does not establish industry-general rules.</li>
+      <li><b>A real but modest lift.</b> ROC AUC 0.63 vs. 0.50 random is a usable ranking signal for triage, not a solved classification problem.</li>
+      <li><b><code>cpc</code> and search-volume context are sparse</b> in this slice (median <code>cpc</code> = 0), so no dollar-value ranking is attempted — reach stands in as a tie-breaker only.</li>
+      <li><b>Not evaluated on the full warehouse release.</b> The 79M-row Hugging Face warehouse would allow genuine future-window labels (does a page <i>later</i> decline) instead of a same-snapshot proxy — the clear next step, not attempted here.</li>
+      <li><b>No claim about content provider or generation model.</b> <code>provider_used</code>/<code>model_used</code> were excluded from features; any such comparison needs an age-controlled design, per the FlyRank paper's own caution on this point.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 7. HUMAN REVIEW / NO-GO -->
+<section>
+  <div class="wrap">
+    <div class="section-label">07 — Human review &amp; the no-go list</div>
+    <h2>What a person must check — and what never gets automated</h2>
+    <p>Before acting on any row: read the actual page, check its content type and intent, and confirm it isn't already scheduled for a decision this data can't see.</p>
+    <div class="nogo">
+      <b>Never automated from this output:</b>
+      <ul>
+        <li>No auto-publishing or auto-editing content — every change goes through a human editor.</li>
+        <li>No auto-deprioritizing or removing pages based on a low score — absence from the queue is not evidence a page is healthy.</li>
+        <li>No client-facing reporting or billing decisions built directly on the model score.</li>
+        <li>No use on YMYL topics (health, finance, legal, safety) without mandatory subject-matter review.</li>
+        <li>No performance evaluation of writers, editors, or AI providers based on this queue.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 8. REPRODUCIBILITY -->
+<section>
+  <div class="wrap">
+    <div class="section-label">08 — Reproducibility</div>
+    <h2>Rerun this from a fresh clone</h2>
+    <p>Random seed <code>42</code> throughout. From a fresh clone:</p>
+    <ol>
+      <li>Open <code>work/notebooks/capstone.ipynb</code> in Colab or locally.</li>
+      <li>Runtime → Run all. The notebook clones the data, rebuilds the split, retrains the model, and regenerates every chart and table on this page.</li>
+      <li>Metrics land in <code>work/outputs/capstone_metrics.json</code>; figures in <code>work/figures/</code>.</li>
+    </ol>
+    <p>
+      Full notebook history behind this result:
+      <code>w05_model.ipynb</code> (first model) →
+      <code>w06_validation_audit.ipynb</code> (the leakage audit that found the six bad columns) →
+      <code>w07_action_playbook.ipynb</code> (reason codes and the action queue) →
+      <code>capstone.ipynb</code> (this paper, consolidated and re-validated with a clean baseline).
+    </p>
+    <p><a href="https://github.com/abdulhaseeb-cs/ML-Internship-Flyrank" target="_blank" rel="noopener">github.com/abdulhaseeb-cs/ML-Internship-Flyrank</a></p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p>Built on the FlyRank ML Internship dataset. Data source and program:
+      <a href="https://flyrank.ai" target="_blank" rel="noopener">flyrank.ai</a>.
+    </p>
+    <p>No client names, domains, URLs, or private queries appear anywhere in this dataset or this paper.</p>
+  </div>
+</footer>
+
+</body>
+</html>
