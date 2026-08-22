@@ -1,0 +1,51 @@
+{
+  "lane": "Refresh / Content Opportunity Scoring",
+  "dataset": "data/raw/content_refresh_anonymized.csv (starter playground, 30,000 rows, 32 clients)",
+  "split": "GroupShuffleSplit by client_id, test_size=0.20, random_state=42",
+  "n_train_rows": 23837,
+  "n_train_clients": 25,
+  "n_test_rows": 6163,
+  "n_test_clients": 7,
+  "test_base_rate": 0.5109524582184002,
+  "clean_feature_count": 21,
+  "excluded_leak_columns": [
+    "impressions_last_30d",
+    "clicks_last_30d",
+    "sessions_last_30d",
+    "impressions_prev_30d",
+    "clicks_prev_30d",
+    "sessions_prev_30d"
+  ],
+  "results": {
+    "base_rate_precision_at_50": 0.5109524582184002,
+    "leak_free_baseline_precision_at_50": 0.24,
+    "leak_free_baseline_roc_auc": 0.4406604260039368,
+    "model_precision_at_50": 0.6,
+    "model_roc_auc": 0.6302973126573714,
+    "model_f1_at_0.5": 0.5982525814138205,
+    "lift_over_baseline_precision_at_50": 2.5
+  },
+  "error_analysis": {
+    "false_positives": 1263,
+    "false_negatives": 1266,
+    "top_20_hand_review_hit_rate": 0.6
+  },
+  "top_10_feature_importance": {
+    "days_with_impressions": 0.1683,
+    "content_age_days": 0.139,
+    "avg_position": 0.1387,
+    "impressions_90d": 0.1357,
+    "char_count": 0.0691,
+    "word_count": 0.0607,
+    "ctr": 0.0409,
+    "scroll_rate": 0.0397,
+    "search_volume": 0.0347,
+    "clicks_90d": 0.0296
+  },
+  "reason_code_frequency_top_50": {
+    "THIN_FOR_ITS_TRAFFIC": 40,
+    "VISIBLE_BUT_UNDERRANKED": 29,
+    "AGING_UNREFRESHED": 11,
+    "MODEL_FLAGGED_OTHER": 10
+  }
+}
